@@ -1,0 +1,7 @@
+# API Gateway URL設定ファイル（機密情報を含む可能性があるため）
+config.js
+
+# その他の一時ファイル
+.DS_Store
+Thumbs.db
+

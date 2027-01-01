@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ランキング - GGJ SAP 2026 Team 1</title>
+    <!-- API Gateway URLの設定ファイル（存在する場合） -->
+    <script src="config.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .controls {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .control-group label {
+            font-size: 0.9em;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .control-group select,
+        .control-group input {
+            padding: 10px 15px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .control-group select:focus,
+        .control-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 10px 25px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            align-self: flex-end;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            padding: 60px 30px;
+            text-align: center;
+            color: #6c757d;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 15px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            padding: 30px;
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            margin: 20px;
+            border-radius: 8px;
+            color: #856404;
+        }
+
+        .ranking-list {
+            padding: 30px;
+        }
+
+        .ranking-info {
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .ranking-info h2 {
+            font-size: 1.8em;
+            color: #495057;
+            margin-bottom: 10px;
+        }
+
+        .ranking-info p {
+            color: #6c757d;
+            font-size: 1em;
+        }
+
+        .ranking-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .ranking-table thead {
+            background: #f8f9fa;
+        }
+
+        .ranking-table th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #495057;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        .ranking-table td {
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .ranking-table tbody tr {
+            transition: background-color 0.2s;
+        }
+
+        .ranking-table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        .ranking-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .rank {
+            font-weight: 700;
+            font-size: 1.2em;
+            color: #667eea;
+            width: 60px;
+        }
+
+        .rank.gold {
+            color: #ffd700;
+        }
+
+        .rank.silver {
+            color: #c0c0c0;
+        }
+
+        .rank.bronze {
+            color: #cd7f32;
+        }
+
+        .name {
+            font-weight: 600;
+            color: #212529;
+        }
+
+        .score {
+            text-align: right;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .score-value {
+            font-size: 1.3em;
+            color: #667eea;
+        }
+
+        .no-data {
+            padding: 60px 30px;
+            text-align: center;
+            color: #6c757d;
+        }
+
+        .no-data-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .register-section {
+            padding: 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+            margin-top: 30px;
+        }
+
+        .register-section h3 {
+            font-size: 1.5em;
+            color: #495057;
+            margin-bottom: 20px;
+        }
+
+        .register-form {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .register-form .control-group {
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .register-form .btn {
+            align-self: flex-end;
+        }
+
+        .success {
+            padding: 15px 20px;
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            margin: 15px 0;
+            border-radius: 8px;
+            color: #155724;
+        }
+
+        .request-generator {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #dee2e6;
+        }
+
+        .request-generator h4 {
+            font-size: 1.2em;
+            color: #495057;
+            margin-bottom: 15px;
+        }
+
+        .request-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .request-textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 15px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            background: #f8f9fa;
+            color: #212529;
+            resize: vertical;
+        }
+
+        .request-textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+        }
+
+        .btn-secondary {
+            padding: 8px 20px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-secondary:active {
+            background: #545b62;
+        }
+
+        .btn-copy {
+            background: #28a745;
+        }
+
+        .btn-copy:hover {
+            background: #218838;
+        }
+
+        .btn-copy:active {
+            background: #1e7e34;
+        }
+
+        .copy-success {
+            display: inline-block;
+            margin-left: 10px;
+            color: #28a745;
+            font-weight: 600;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .control-group {
+                width: 100%;
+            }
+
+            .btn {
+                width: 100%;
+                align-self: stretch;
+            }
+
+            .ranking-table {
+                font-size: 0.9em;
+            }
+
+            .ranking-table th,
+            .ranking-table td {
+                padding: 10px 8px;
+            }
+
+            .register-form {
+                flex-direction: column;
+            }
+
+            .register-form .control-group {
+                width: 100%;
+            }
+
+            .register-form .btn {
+                width: 100%;
+                align-self: stretch;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏆 ランキング</h1>
+            <p>GGJ SAP 2026 Team 1</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="date">日付（全期間の場合は空欄）</label>
+                <input type="date" id="date">
+            </div>
+
+            <div class="control-group">
+                <label for="limit">表示件数</label>
+                <select id="limit">
+                    <option value="10">10件</option>
+                    <option value="20">20件</option>
+                    <option value="50">50件</option>
+                    <option value="100">100件</option>
+                </select>
+            </div>
+
+            <button class="btn" id="loadBtn" onclick="loadRanking()">読み込み</button>
+        </div>
+
+        <div id="content">
+            <div class="loading">ランキングを読み込んでいます...</div>
+        </div>
+
+        <div class="register-section">
+            <h3>📝 ランキング登録</h3>
+            <form class="register-form" id="registerForm" onsubmit="submitRanking(event)">
+                <div class="control-group">
+                    <label for="registerName">名前</label>
+                    <input type="text" id="registerName" maxlength="50" required placeholder="プレイヤー名" oninput="updateRequestText()">
+                </div>
+
+                <div class="control-group">
+                    <label for="registerScore">スコア</label>
+                    <input type="number" id="registerScore" min="0" step="1" required placeholder="スコア" oninput="updateRequestText()">
+                </div>
+
+                <button type="submit" class="btn" id="submitBtn">登録</button>
+            </form>
+            <div id="registerMessage"></div>
+
+            <div class="request-generator">
+                <h4>📋 PUTリクエスト用テキスト</h4>
+                <div class="request-controls">
+                    <button type="button" class="btn-secondary" onclick="generateRequestText()">テキスト生成</button>
+                    <button type="button" class="btn-secondary btn-copy" onclick="copyRequestText()">コピー</button>
+                    <span id="copySuccess" class="copy-success" style="display: none;">✓ コピーしました</span>
+                </div>
+                <textarea class="request-textarea" id="requestText" readonly placeholder="名前とスコアを入力して「テキスト生成」ボタンを押してください"></textarea>
+            </div>
+
+            <div class="request-generator">
+                <h4>📋 GETリクエスト用テキスト</h4>
+                <div class="request-controls">
+                    <div class="control-group" style="flex: 1; min-width: 200px;">
+                        <label for="getDate" style="font-size: 0.9em; margin-bottom: 5px;">日付（オプション）</label>
+                        <input type="date" id="getDate" style="padding: 8px; border: 2px solid #dee2e6; border-radius: 8px;">
+                    </div>
+                    <div class="control-group" style="flex: 1; min-width: 150px;">
+                        <label for="getLimit" style="font-size: 0.9em; margin-bottom: 5px;">表示件数</label>
+                        <select id="getLimit" style="padding: 8px; border: 2px solid #dee2e6; border-radius: 8px;">
+                            <option value="10">10件</option>
+                            <option value="20">20件</option>
+                            <option value="50">50件</option>
+                            <option value="100">100件</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn-secondary" onclick="generateGetRequestText()" style="align-self: flex-end;">テキスト生成</button>
+                    <button type="button" class="btn-secondary btn-copy" onclick="copyGetRequestText()" style="align-self: flex-end;">コピー</button>
+                    <span id="copyGetSuccess" class="copy-success" style="display: none;">✓ コピーしました</span>
+                </div>
+                <textarea class="request-textarea" id="getRequestText" readonly placeholder="日付と表示件数を選択して「テキスト生成」ボタンを押してください"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API GatewayのベースURLを設定
+        // デプロイ後に実際のAPI Gateway URLに置き換えてください
+        // 例: const API_BASE_URL = 'https://xxxxxxxxxx.execute-api.ap-northeast-1.amazonaws.com/dev';
+        const API_BASE_URL = window.API_BASE_URL || '';
+
+        // ページ読み込み時に自動でランキングを取得
+        window.addEventListener('DOMContentLoaded', function() {
+            if (API_BASE_URL) {
+                loadRanking();
+            } else {
+                showError('API Gateway URLが設定されていません。API_BASE_URLを設定してください。');
+            }
+        });
+
+        async function loadRanking() {
+            const dateInput = document.getElementById('date');
+            const date = dateInput.value || null;
+            const limit = parseInt(document.getElementById('limit').value);
+            const loadBtn = document.getElementById('loadBtn');
+            const content = document.getElementById('content');
+
+            // ローディング状態
+            loadBtn.disabled = true;
+            content.innerHTML = '<div class="loading">ランキングを読み込んでいます...</div>';
+
+            try {
+                // APIエンドポイントを構築
+                let url = `${API_BASE_URL}/ranking?limit=${limit}`;
+                if (date) {
+                    url += `&date=${date}`;
+                }
+
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                if (result.success && result.data) {
+                    displayRanking(result.data);
+                } else {
+                    throw new Error(result.message || 'ランキングデータの取得に失敗しました');
+                }
+            } catch (error) {
+                console.error('Error loading ranking:', error);
+                showError(`エラーが発生しました: ${error.message}`);
+            } finally {
+                loadBtn.disabled = false;
+            }
+        }
+
+        function displayRanking(data) {
+            const content = document.getElementById('content');
+            const records = data.records || [];
+
+            if (records.length === 0) {
+                content.innerHTML = `
+                    <div class="no-data">
+                        <div class="no-data-icon">📭</div>
+                        <p>ランキングデータがありません</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // ランキング情報の表示
+            let infoHtml = `
+                <div class="ranking-info">
+                    <h2>ランキング</h2>
+            `;
+
+            if (data.date) {
+                infoHtml += `<p>日付: ${formatDate(data.date)}</p>`;
+            } else {
+                infoHtml += `<p>全期間</p>`;
+            }
+
+            infoHtml += `</div>`;
+
+            // テーブルの生成
+            let tableHtml = `
+                <table class="ranking-table">
+                    <thead>
+                        <tr>
+                            <th class="rank">順位</th>
+                            <th class="name">名前</th>
+                            <th class="score">スコア</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            records.forEach((record, index) => {
+                const rank = index + 1;
+                const rankClass = getRankClass(rank);
+                const formattedScore = formatScore(record.score);
+
+                tableHtml += `
+                    <tr>
+                        <td class="rank ${rankClass}">${rank}</td>
+                        <td class="name">${escapeHtml(record.name || '匿名')}</td>
+                        <td class="score">
+                            <span class="score-value">${formattedScore}</span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            tableHtml += `
+                    </tbody>
+                </table>
+            `;
+
+            content.innerHTML = infoHtml + tableHtml;
+        }
+
+        function showError(message) {
+            const content = document.getElementById('content');
+            content.innerHTML = `
+                <div class="error">
+                    <strong>エラー</strong>
+                    <p>${escapeHtml(message)}</p>
+                </div>
+            `;
+        }
+
+        function getRankClass(rank) {
+            if (rank === 1) return 'gold';
+            if (rank === 2) return 'silver';
+            if (rank === 3) return 'bronze';
+            return '';
+        }
+
+        function formatScore(score) {
+            if (typeof score !== 'number') return '0';
+            return score.toLocaleString('ja-JP');
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('ja-JP', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function submitRanking(event) {
+            event.preventDefault();
+
+            const nameInput = document.getElementById('registerName');
+            const scoreInput = document.getElementById('registerScore');
+            const submitBtn = document.getElementById('submitBtn');
+            const messageDiv = document.getElementById('registerMessage');
+
+            const name = nameInput.value.trim();
+            const score = parseInt(scoreInput.value);
+
+            // バリデーション
+            if (!name) {
+                showRegisterMessage('名前を入力してください', 'error');
+                return;
+            }
+
+            if (name.length > 50) {
+                showRegisterMessage('名前は50文字以内で入力してください', 'error');
+                return;
+            }
+
+            if (isNaN(score) || score < 0) {
+                showRegisterMessage('有効なスコアを入力してください', 'error');
+                return;
+            }
+
+            // 送信状態
+            submitBtn.disabled = true;
+            submitBtn.textContent = '登録中...';
+            messageDiv.innerHTML = '';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/ranking`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        score: score
+                    }),
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showRegisterMessage('ランキングに登録しました！', 'success');
+                    // フォームをリセット
+                    nameInput.value = '';
+                    scoreInput.value = '';
+                    // ランキングを再読み込み
+                    setTimeout(() => {
+                        loadRanking();
+                    }, 500);
+                } else {
+                    throw new Error(result.message || 'ランキングの登録に失敗しました');
+                }
+            } catch (error) {
+                console.error('Error submitting ranking:', error);
+                showRegisterMessage(`エラーが発生しました: ${error.message}`, 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '登録';
+            }
+        }
+
+        function showRegisterMessage(message, type) {
+            const messageDiv = document.getElementById('registerMessage');
+            const className = type === 'success' ? 'success' : 'error';
+            messageDiv.innerHTML = `
+                <div class="${className}">
+                    <strong>${type === 'success' ? '✓' : '✗'}</strong>
+                    <span>${escapeHtml(message)}</span>
+                </div>
+            `;
+
+            // 成功メッセージは3秒後に自動で消す
+            if (type === 'success') {
+                setTimeout(() => {
+                    messageDiv.innerHTML = '';
+                }, 3000);
+            }
+        }
+
+        function generateRequestText() {
+            const nameInput = document.getElementById('registerName');
+            const scoreInput = document.getElementById('registerScore');
+            const requestTextarea = document.getElementById('requestText');
+
+            const name = nameInput.value.trim();
+            const score = scoreInput.value.trim();
+
+            if (!name || !score) {
+                requestTextarea.value = '名前とスコアを入力してください';
+                return;
+            }
+
+            if (isNaN(parseInt(score)) || parseInt(score) < 0) {
+                requestTextarea.value = '有効なスコアを入力してください';
+                return;
+            }
+
+            const apiUrl = API_BASE_URL || 'https://YOUR-API-GATEWAY-URL.execute-api.ap-northeast-1.amazonaws.com/dev';
+            const jsonBody = JSON.stringify({
+                name: name,
+                score: parseInt(score)
+            }, null, 2);
+
+            // curlコマンド形式
+            const curlCommand = `curl -X PUT "${apiUrl}/ranking" \\
+  -H "Content-Type: application/json" \\
+  -d '${jsonBody.replace(/'/g, "'\\''")}'`;
+
+            // JavaScript fetch形式
+            const fetchCommand = `fetch('${apiUrl}/ranking', {
+  method: 'PUT',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify(${jsonBody})
+})
+  .then(response => response.json())
+  .then(data => console.log(data))
+  .catch(error => console.error('Error:', error));`;
+
+            // リクエストテキストを生成
+            const requestText = `=== curlコマンド ===
+${curlCommand}
+
+=== JavaScript (fetch) ===
+${fetchCommand}
+
+=== JSON Body ===
+${jsonBody}
+
+=== API Endpoint ===
+PUT ${apiUrl}/ranking
+Content-Type: application/json`;
+
+            requestTextarea.value = requestText;
+        }
+
+        function updateRequestText() {
+            // 入力が変更されたときに自動でテキストを更新（オプション）
+            // 必要に応じて有効化
+        }
+
+        function copyRequestText() {
+            const requestTextarea = document.getElementById('requestText');
+            const copySuccess = document.getElementById('copySuccess');
+
+            if (!requestTextarea.value || requestTextarea.value === '名前とスコアを入力してください' || requestTextarea.value === '有効なスコアを入力してください') {
+                return;
+            }
+
+            requestTextarea.select();
+            requestTextarea.setSelectionRange(0, 99999); // モバイル対応
+
+            try {
+                document.execCommand('copy');
+                copySuccess.style.display = 'inline-block';
+                setTimeout(() => {
+                    copySuccess.style.display = 'none';
+                }, 2000);
+            } catch (err) {
+                // フォールバック: Clipboard APIを使用
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(requestTextarea.value).then(() => {
+                        copySuccess.style.display = 'inline-block';
+                        setTimeout(() => {
+                            copySuccess.style.display = 'none';
+                        }, 2000);
+                    });
+                }
+            }
+        }
+
+        function generateGetRequestText() {
+            const dateInput = document.getElementById('getDate');
+            const limitInput = document.getElementById('getLimit');
+            const requestTextarea = document.getElementById('getRequestText');
+
+            const date = dateInput.value || null;
+            const limit = parseInt(limitInput.value) || 10;
+
+            const apiUrl = API_BASE_URL || 'https://YOUR-API-GATEWAY-URL.execute-api.ap-northeast-1.amazonaws.com/dev';
+            
+            // URLを構築
+            let url = `${apiUrl}/ranking?limit=${limit}`;
+            if (date) {
+                url += `&date=${date}`;
+            }
+
+            // curlコマンド形式
+            const curlCommand = `curl -X GET "${url}" \\
+  -H "Content-Type: application/json"`;
+
+            // JavaScript fetch形式
+            const fetchCommand = `fetch('${url}', {
+  method: 'GET',
+  headers: {
+    'Content-Type': 'application/json',
+  }
+})
+  .then(response => response.json())
+  .then(data => console.log(data))
+  .catch(error => console.error('Error:', error));`;
+
+            // リクエストテキストを生成
+            let requestText = `=== curlコマンド ===
+${curlCommand}
+
+=== JavaScript (fetch) ===
+${fetchCommand}
+
+=== API Endpoint ===
+GET ${url}
+Content-Type: application/json`;
+
+            if (date) {
+                requestText += `\n\n=== パラメータ ===
+日付: ${date}
+表示件数: ${limit}`;
+            } else {
+                requestText += `\n\n=== パラメータ ===
+日付: 全期間
+表示件数: ${limit}`;
+            }
+
+            requestTextarea.value = requestText;
+        }
+
+        function copyGetRequestText() {
+            const requestTextarea = document.getElementById('getRequestText');
+            const copySuccess = document.getElementById('copyGetSuccess');
+
+            if (!requestTextarea.value || requestTextarea.value.trim() === '') {
+                return;
+            }
+
+            requestTextarea.select();
+            requestTextarea.setSelectionRange(0, 99999); // モバイル対応
+
+            try {
+                document.execCommand('copy');
+                copySuccess.style.display = 'inline-block';
+                setTimeout(() => {
+                    copySuccess.style.display = 'none';
+                }, 2000);
+            } catch (err) {
+                // フォールバック: Clipboard APIを使用
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(requestTextarea.value).then(() => {
+                        copySuccess.style.display = 'inline-block';
+                        setTimeout(() => {
+                            copySuccess.style.display = 'none';
+                        }, 2000);
+                    });
+                }
+            }
+        }
+    </script>
+</body>
+</html>
+

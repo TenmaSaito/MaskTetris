@@ -1,0 +1,5 @@
+// API GatewayのベースURLを設定
+// デプロイ後に実際のAPI Gateway URLに置き換えてください
+// 例: https://xxxxxxxxxx.execute-api.ap-northeast-1.amazonaws.com/dev
+window.API_BASE_URL = '';
+
